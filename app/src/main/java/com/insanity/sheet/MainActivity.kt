@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.core.app.NotificationManagerCompat
+import org.json.JSONArray
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -24,28 +25,30 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val sheet = Sheet.parse(assets.open("sheet.json").bufferedReader().readText())
         val timeline = Timeline(File(filesDir, "timeline.json"))
+        importSeed(timeline)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) { Surface(color = BG, contentColor = Color.White) {
-                var editing by remember { mutableStateOf<Pair<Int?, Entry>?>(null) }
-                var history by remember { mutableStateOf(false) }
-                val e = editing
-                when {
-                    e != null -> {
-                        BackHandler { editing = null }
-                        EditScreen(sheet, timeline, e.first, e.second) { editing = null }
-                    }
-                    history -> {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(color = BG, contentColor = Color.White) {
+                    var draft by remember { mutableStateOf<Draft?>(null) }
+                    var history by remember { mutableStateOf(false) }
+                    if (history) {
                         BackHandler { history = false }
-                        HistoryScreen(timeline) { editing = it to timeline.entries[it] }
+                        HistoryScreen(timeline) {
+                            draft = Draft(it, timeline.entries[it], timeline.valuesBefore(it, 0))
+                            history = false
+                        }
+                    } else {
+                        BackHandler(draft != null) { draft = null }
+                        StatScreen(
+                            sheet, timeline, granted, draft,
+                            onGrant = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                            onUpdate = { entryHere().let { draft = Draft(null, it, timeline.valuesBefore(null, it.at)) } },
+                            onHistory = { history = true },
+                            onDone = { draft = null },
+                        )
                     }
-                    else -> StatScreen(
-                        sheet, timeline, granted,
-                        onGrant = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-                        onUpdate = { editing = null to entryHere() },
-                        onHistory = { history = true },
-                    )
                 }
-            } }
+            }
         }
     }
 
@@ -58,5 +61,17 @@ class MainActivity : ComponentActivity() {
         val p = AudibleListener.playback.value
         val ch = p?.positionNow() ?: 0
         return Entry(ch + (p?.bookOffsetMs ?: 0), p?.chapter ?: "-", ch, emptyMap())
+    }
+
+    // Applies each entry in assets/seed.json once (tracked by its "id")
+    private fun importSeed(timeline: Timeline) {
+        val prefs = getSharedPreferences("seed", MODE_PRIVATE)
+        val seeds = JSONArray(assets.open("seed.json").bufferedReader().readText())
+        for (i in 0 until seeds.length()) {
+            val o = seeds.getJSONObject(i)
+            if (prefs.getBoolean(o.getString("id"), false)) continue
+            timeline.seed(o)
+            prefs.edit().putBoolean(o.getString("id"), true).apply()
+        }
     }
 }

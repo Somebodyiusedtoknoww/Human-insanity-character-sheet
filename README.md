@@ -15,9 +15,11 @@ Each push to `main` builds a new APK; install it the same way to update.
 
 ## Entering stats
 
-While listening, tap **＋ Update stats here**. The app notes the current position in the book and shows a form with the current values. Change what's different and tap **Save**. Only the changed fields are stored, so later entries keep everything else.
+While listening, tap **＋ Update stats here**. The sheet switches to edit mode at the current position: every value becomes an underlined field you can type into. Tap **Save** at the bottom. Only changed values are stored, so later entries keep everything else.
 
-**History** lists every entry. Tap one to edit or delete it. Entries are stored on the phone (`timeline.json` in the app's data), and reinstalling with `adb install -r` keeps them.
+Skills are their own records (name, level, category, active/passive, tags such as RARE or Deactivated, prerequisites, description, duration, cooldown). The sheet lists them grouped by category. Tap a skill to see its details; in edit mode, tapping it edits it, and **＋ Add skill** creates one.
+
+**History** lists every entry. Tap one to open it in edit mode (or delete it). Entries are stored on the phone (`timeline.json` in the app's data); reinstalling with `adb install -r` keeps them. `assets/seed.json` holds data imported once on first launch.
 
 ## Changing the layout
 
@@ -27,5 +29,6 @@ The layout is in `app/src/main/assets/sheet.json` (rebuild to apply):
 - `rows`: each row has `cells`, or is `{ "divider": true }`. A row can have any number of cells.
 - Cell options: `text` (with `{variables}`), `weight` (relative width, default 1), `align` (`start`/`center`/`end`), `color`, `size`, `bold`,
   or `bar` + `max` for a progress bar (`max` is a number or a variable name).
-- Every `{variable}` in the layout automatically becomes a field in the stats form.
+- Every `{variable}` in the layout becomes editable in edit mode.
+- `{ "skills": "active" }` / `{ "skills": "passive" }` rows show the skill lists.
 - Built-in variables: `{chapter}`, `{time}` (time in chapter), `{bookTime}`, `{book}`.

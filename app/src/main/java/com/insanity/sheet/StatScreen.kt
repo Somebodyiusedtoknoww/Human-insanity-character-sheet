@@ -46,12 +46,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDecoration
 import kotlinx.coroutines.delay
 
 val BG = Color(0xFF05070D)
 
 @Composable
-fun StatScreen(sheet: Sheet, timeline: Timeline, granted: Boolean, onGrant: () -> Unit, onUpdate: () -> Unit, onHistory: () -> Unit) {
+fun StatScreen(
+    sheet: Sheet, timeline: Timeline, granted: Boolean, draft: Draft?,
+    onGrant: () -> Unit, onUpdate: () -> Unit, onHistory: () -> Unit, onDone: () -> Unit,
+) {
     val pb by AudibleListener.playback.collectAsState()
     var now by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
@@ -62,7 +75,8 @@ fun StatScreen(sheet: Sheet, timeline: Timeline, granted: Boolean, onGrant: () -
     }
     val t = sheet.theme
     val book = now + (pb?.bookOffsetMs ?: 0)
-    val v = timeline.valuesAt(book) + mapOf(
+    var skill by remember { mutableStateOf<Pair<Skill?, Boolean>?>(null) } // skill dialog: (skill, active)
+    val v = (draft?.vals ?: timeline.valuesAt(book)) + mapOf(
         "time" to formatTime(now), "bookTime" to formatTime(book), "chapter" to (pb?.chapter ?: "-"), "book" to (pb?.book ?: "-"),
     )
     val shape = RoundedCornerShape(6.dp)
@@ -85,14 +99,22 @@ fun StatScreen(sheet: Sheet, timeline: Timeline, granted: Boolean, onGrant: () -
                 letterSpacing = 3.sp, textAlign = TextAlign.Center,
             )
             sheet.rows.forEach { row ->
-                if (row.divider) HorizontalDivider(color = t.border.copy(alpha = .4f))
-                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    row.cells.forEach { CellView(it, v, t, Modifier.weight(it.weight)) }
+                when {
+                    row.divider -> HorizontalDivider(color = t.border.copy(alpha = .4f))
+                    row.skills != null -> SkillList(row.skills == "active", v, t, draft != null) { skill = it to (row.skills == "active") }
+                    else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        row.cells.forEach { CellView(it, v, t, draft, Modifier.weight(it.weight)) }
+                    }
                 }
             }
         }
         pb?.let { Controls(it, now, t) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        if (draft != null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Editing: ${draft.entry.chapter} · ${formatTime(draft.entry.chapterAt)}", Modifier.weight(1f), color = t.text, fontSize = 12.sp)
+            if (draft.index != null) TextButton({ timeline.remove(draft.index); onDone() }) { Text("Delete", color = Color(0xFFFF6B6B)) }
+            TextButton(onDone) { Text("Cancel", color = t.accent) }
+            TextButton({ draft.save(timeline); onDone() }) { Text("Save", color = t.accent, fontWeight = FontWeight.Bold) }
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onHistory) { Text("History", color = t.accent) }
             TextButton(onUpdate) { Text("＋ Update stats here", color = t.accent) }
         }
@@ -104,6 +126,30 @@ fun StatScreen(sheet: Sheet, timeline: Timeline, granted: Boolean, onGrant: () -
             color = t.text.copy(alpha = .5f), fontSize = 11.sp, fontFamily = FontFamily.Monospace,
         )
     }
+    skill?.let { (s, active) -> SkillDialog(s, active, draft, t) { skill = null } }
+}
+
+// Book style: "Vitality – Do Not Go Gently (LV 1) (RARE), Lifesurge (LV 1)"; tap a skill for details
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SkillList(active: Boolean, v: Map<String, String>, t: SheetTheme, editing: Boolean, open: (Skill?) -> Unit) {
+    skillsIn(v).filter { it.active == active }.groupBy { it.category }.toList()
+        .sortedBy { CATEGORIES.indexOf(it.first) }
+        .forEach { (cat, list) ->
+            Row {
+                Text(cat, Modifier.width(96.dp), color = t.label, fontFamily = t.font, fontSize = 14.sp)
+                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    list.forEachIndexed { i, s ->
+                        Text(
+                            s.label + if (i < list.lastIndex) "," else "", Modifier.clickable { open(s) },
+                            color = t.text, fontFamily = t.font, fontSize = 14.sp,
+                            textDecoration = if (editing) TextDecoration.Underline else null,
+                        )
+                    }
+                }
+            }
+        }
+    if (editing) TextButton({ open(null) }) { Text("＋ Add ${if (active) "active" else "passive"} skill", color = t.accent) }
 }
 
 @Composable
@@ -153,17 +199,45 @@ private fun PlayerIcon(kind: Char, color: Color, size: Dp = 44.dp, onClick: () -
 }
 
 @Composable
-private fun CellView(c: SheetCell, v: Map<String, String>, t: SheetTheme, mod: Modifier) {
+private fun CellView(c: SheetCell, v: Map<String, String>, t: SheetTheme, draft: Draft?, mod: Modifier) {
     val color = c.color ?: t.text
+    val style = TextStyle(color = color, fontSize = c.size.sp, fontFamily = t.font, textAlign = c.align, fontWeight = if (c.bold) FontWeight.Bold else null)
+    if (draft != null && c.text != null && VAR.containsMatchIn(c.text)) return EditableText(c.text, v, draft, style, t.accent, mod)
     if (c.bar != null) {
         val max = c.max?.let { it.toFloatOrNull() ?: v[it]?.toFloatOrNull() } ?: 100f
         val frac = ((v[c.bar]?.toFloatOrNull() ?: 0f) / max).takeIf { it.isFinite() } ?: 0f
         Box(mod.height(10.dp).background(color.copy(alpha = .2f), RoundedCornerShape(2.dp))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(frac.coerceIn(0f, 1f)).background(color, RoundedCornerShape(2.dp)))
         }
-    } else Text(
-        fill(c.text.orEmpty(), v), mod,
-        color = color, fontSize = c.size.sp, fontFamily = t.font, textAlign = c.align,
-        fontWeight = if (c.bold) FontWeight.Bold else null,
-    )
+    } else Text(fill(c.text.orEmpty(), v), mod, style = style)
+}
+
+// Template with each {variable} replaced by an inline text field
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditableText(template: String, v: Map<String, String>, draft: Draft, style: TextStyle, accent: Color, mod: Modifier) {
+    val arrangement = when (style.textAlign) {
+        TextAlign.End -> Arrangement.End
+        TextAlign.Center -> Arrangement.Center
+        else -> Arrangement.Start
+    }
+    FlowRow(mod, horizontalArrangement = arrangement) {
+        var last = 0
+        VAR.findAll(template).forEach { m ->
+            if (m.range.first > last) Text(template.substring(last, m.range.first), style = style)
+            val k = m.groupValues[1]
+            if (k in BUILTINS) Text(v[k].orEmpty(), style = style)
+            else BasicTextField(
+                draft.vals[k].orEmpty(), { draft[k] = it },
+                Modifier
+                    .width(IntrinsicSize.Max)
+                    .widthIn(min = 28.dp)
+                    .drawBehind { drawLine(accent.copy(alpha = .6f), Offset(0f, size.height), Offset(size.width, size.height), 2f) },
+                textStyle = style,
+                cursorBrush = SolidColor(accent),
+            )
+            last = m.range.last + 1
+        }
+        if (last < template.length) Text(template.substring(last), style = style)
+    }
 }

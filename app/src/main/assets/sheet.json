@@ -1,6 +1,6 @@
 {
   "title": "CHARACTER SHEET",
-  "theme": {"background": "#F20B1A33", "border": "#7FD8FF", "text": "#E6F7FF", "accent": "#7FD8FF", "font": "serif"},
+  "theme": {"background": "#F20B1A33", "border": "#7FD8FF", "text": "#E6F7FF", "accent": "#7FD8FF", "font": "serif", "label": "#8FB8D0"},
   "rows": [
     {"cells": [{"text": "Name", "color": "#8FB8D0"}, {"text": "{name}", "bold": true, "weight": 2}, {"text": "Lv. {level}", "bold": true, "size": 18, "color": "#FFD27F", "align": "end", "weight": 1.5}]},
     {"cells": [{"text": "Race", "color": "#8FB8D0"}, {"text": "{race}", "weight": 2}, {"text": "Class", "color": "#8FB8D0", "align": "end"}, {"text": "{class}", "align": "end", "weight": 2}]},
@@ -18,8 +18,8 @@
     {"cells": [{"text": "Magic", "color": "#8FB8D0", "weight": 2}, {"text": "{magic}", "align": "end"}, {"text": "", "weight": 0.3}, {"text": "Unspent Pts", "color": "#8FB8D0", "weight": 2}, {"text": "{unspentPoints}", "align": "end"}]},
     {"divider": true},
     {"cells": [{"text": "Active Skills", "color": "#8FB8D0"}]},
-    {"cells": [{"text": "{activeSkills}", "size": 14}]},
+    {"skills": "active"},
     {"cells": [{"text": "Passive Skills", "color": "#8FB8D0"}]},
-    {"cells": [{"text": "{passiveSkills}", "size": 14}]}
+    {"skills": "passive"}
   ]
 }

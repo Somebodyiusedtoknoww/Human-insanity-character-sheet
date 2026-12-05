@@ -10,7 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-class SheetTheme(val background: Color, val border: Color, val text: Color, val accent: Color, val font: FontFamily)
+class SheetTheme(val background: Color, val border: Color, val text: Color, val accent: Color, val label: Color, val font: FontFamily)
 
 class SheetCell(
     val text: String?,
@@ -23,20 +23,13 @@ class SheetCell(
     val bold: Boolean,
 )
 
-class SheetRow(val cells: List<SheetCell>, val divider: Boolean)
+// skills: "active" or "passive" renders that skill list grouped by category
+class SheetRow(val cells: List<SheetCell>, val divider: Boolean, val skills: String?)
 
-private val VAR = Regex("""\{(\w+)\}""")
+val VAR = Regex("""\{(\w+)\}""")
 val BUILTINS = setOf("time", "bookTime", "chapter", "book")
 
 class Sheet(val title: String, val theme: SheetTheme, val rows: List<SheetRow>) {
-    // Every variable the layout uses, in order of appearance: these are the fields in the editor
-    val vars = rows.flatMap { r ->
-        r.cells.flatMap { c ->
-            listOfNotNull(c.bar, c.max?.takeIf { it.toFloatOrNull() == null }) +
-                VAR.findAll(c.text.orEmpty()).map { it.groupValues[1] }
-        }
-    }.distinct() - BUILTINS
-
     companion object {
         fun parse(json: String): Sheet {
             val o = JSONObject(json)
@@ -47,6 +40,7 @@ class Sheet(val title: String, val theme: SheetTheme, val rows: List<SheetRow>) 
                 border = color(th.optString("border", "#7FD8FF")),
                 text = color(th.optString("text", "#E6F7FF")),
                 accent = color(th.optString("accent", "#7FD8FF")),
+                label = color(th.optString("label", "#8FB8D0")),
                 font = when (th.optString("font")) {
                     "mono" -> FontFamily.Monospace
                     "sans" -> FontFamily.SansSerif
@@ -72,6 +66,7 @@ class Sheet(val title: String, val theme: SheetTheme, val rows: List<SheetRow>) 
                         )
                     },
                     divider = r.optBoolean("divider"),
+                    skills = r.opt("skills")?.toString(),
                 )
             }
             return Sheet(o.optString("title", "STATUS"), theme, rows)
@@ -99,6 +94,14 @@ class Timeline(private val file: File) {
 
     fun remove(index: Int) = save(entries.filterIndexed { i, _ -> i != index })
 
+    // One-off data import: replaces the values of the entry for that chapter, or adds one
+    fun seed(o: JSONObject) {
+        val s = o.getJSONObject("set")
+        val set = s.keys().asSequence().associateWith { s.getString(it) }
+        val i = entries.indexOfFirst { it.chapter == o.getString("chapter") }
+        if (i >= 0) put(i, entries[i].copy(set = set)) else put(null, Entry(o.getLong("at"), o.getString("chapter"), 0, set))
+    }
+
     private fun merge(list: List<Entry>) = list.fold(emptyMap<String, String>()) { m, e -> m + e.set }
 
     private fun save(list: List<Entry>) {
@@ -114,3 +117,35 @@ private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 fun formatTime(ms: Long) = (ms / 1000).let { "%d:%02d:%02d".format(it / 3600, it / 60 % 60, it % 60) }
 
 fun fill(template: String, v: Map<String, String>) = VAR.replace(template) { v[it.groupValues[1]] ?: "—" }
+
+// Skills are stored in the value map as "skill/<name>" -> JSON; an empty value means removed
+const val SKILL = "skill/"
+val CATEGORIES = listOf("Strength", "Vitality", "Endurance", "Dexterity", "Perception", "Mind", "Magic")
+
+data class Skill(
+    val name: String,
+    val level: String = "",
+    val category: String = "",
+    val active: Boolean = false,
+    val tags: String = "",
+    val prereq: String = "",
+    val desc: String = "",
+    val duration: String = "",
+    val cooldown: String = "",
+) {
+    val label get() = name + (if (level.isNotBlank()) " (LV $level)" else "") +
+        tags.split(",").filter { it.isNotBlank() }.joinToString("") { " (${it.trim()})" }
+
+    fun json() = JSONObject().put("level", level).put("category", category).put("type", if (active) "active" else "passive")
+        .put("tags", tags).put("prereq", prereq).put("desc", desc).put("duration", duration).put("cooldown", cooldown).toString()
+
+    companion object {
+        fun parse(name: String, s: String) = JSONObject(s).run {
+            Skill(name, optString("level"), optString("category"), optString("type") == "active", optString("tags"),
+                optString("prereq"), optString("desc"), optString("duration"), optString("cooldown"))
+        }
+    }
+}
+
+fun skillsIn(v: Map<String, String>) =
+    v.filter { it.key.startsWith(SKILL) && it.value.isNotEmpty() }.map { Skill.parse(it.key.removePrefix(SKILL), it.value) }
