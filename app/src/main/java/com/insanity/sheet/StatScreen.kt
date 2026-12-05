@@ -76,7 +76,7 @@ fun StatScreen(sheet: Sheet, granted: Boolean, onGrant: () -> Unit) {
         }
         Text(
             if (!granted) "⚠ Tap here to grant notification access"
-            else pb?.let { "${it.pkg} · ${it.title} · ${it.album} · ${formatTime(now)} / ${formatTime(it.durationMs)} ${if (it.playing) "▶" else "⏸"}" }
+            else pb?.let { "${it.pkg} · ${it.title} · ${it.album} · ${formatTime(now)} / ${formatTime(it.durationMs)} ${if (it.playing) "▶" else "⏸"}\n${it.meta}" }
                 ?: "No media session. Start playing in Audible.",
             Modifier.fillMaxWidth().clickable(enabled = !granted, onClick = onGrant).padding(top = 12.dp),
             color = t.text.copy(alpha = .5f), fontSize = 11.sp, fontFamily = FontFamily.Monospace,
