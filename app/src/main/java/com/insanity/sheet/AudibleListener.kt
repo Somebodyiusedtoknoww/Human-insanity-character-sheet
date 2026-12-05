@@ -21,7 +21,8 @@ data class Playback(
     val durationMs: Long,
     val bookDurationMs: Long,
     val positionMs: Long,
-    val bookOffsetMs: Long, // chapter start within the book
+    val bookOffsetMs: Long?, // chapter start within the book (null if the player doesn't report it)
+    val chapters: List<String>, // chapter titles from the player's queue
     val updatedAt: Long,
     val speed: Float,
     val playing: Boolean,
@@ -82,7 +83,8 @@ class AudibleListener : NotificationListenerService() {
             durationMs = m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0,
             bookDurationMs = m?.getLong("$EXTRA.METADATA_KEY_MEDIA_TITLE_DURATION") ?: 0,
             positionMs = s.position,
-            bookOffsetMs = if (bookPos >= 0) bookPos - s.position else 0,
+            bookOffsetMs = if (bookPos >= 0) bookPos - s.position else null,
+            chapters = c.queue?.map { it.description.title.toString() }.orEmpty(),
             updatedAt = s.lastPositionUpdateTime,
             speed = s.playbackSpeed,
             playing = s.state == PlaybackState.STATE_PLAYING,

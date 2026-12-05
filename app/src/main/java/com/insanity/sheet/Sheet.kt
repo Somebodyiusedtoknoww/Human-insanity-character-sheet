@@ -9,6 +9,7 @@ import androidx.compose.ui.text.style.TextAlign
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.abs
 
 class SheetTheme(val background: Color, val border: Color, val text: Color, val accent: Color, val label: Color, val font: FontFamily)
 
@@ -23,8 +24,9 @@ class SheetCell(
     val bold: Boolean,
 )
 
-// skills: "active" or "passive" renders that skill list grouped by category
-class SheetRow(val cells: List<SheetCell>, val divider: Boolean, val skills: String?)
+// skills: "active", "passive" or "class" renders that skill list grouped by category
+// optional: hidden (outside edit mode) when all its variables are empty
+class SheetRow(val cells: List<SheetCell>, val divider: Boolean, val skills: String?, val title: String?, val optional: Boolean)
 
 val VAR = Regex("""\{(\w+)\}""")
 val BUILTINS = setOf("time", "bookTime", "chapter", "book")
@@ -67,6 +69,8 @@ class Sheet(val title: String, val theme: SheetTheme, val rows: List<SheetRow>) 
                     },
                     divider = r.optBoolean("divider"),
                     skills = r.opt("skills")?.toString(),
+                    title = r.opt("title")?.toString(),
+                    optional = r.optBoolean("optional"),
                 )
             }
             return Sheet(o.optString("title", "STATUS"), theme, rows)
@@ -86,21 +90,39 @@ class Timeline(private val file: File) {
         Entry(o.getLong("at"), o.optString("chapter"), o.optLong("chapterAt"), s.keys().asSequence().associateWith { s.getString(it) })
     }
 
-    fun valuesAt(ms: Long) = merge(entries.filter { it.at <= ms })
+    // pos: the current position as an Entry. With Audible's chapter list, "reached" is decided by chapter + time in chapter
+    // (exact); otherwise by book time (imported entries only have an estimate until their chapter has been played)
+    fun valuesAt(pos: Entry, chapters: List<String>) = merge(entries.filter { reached(it, pos, chapters) })
 
-    fun valuesBefore(index: Int?, at: Long) = merge(if (index != null) entries.take(index) else entries.filter { it.at <= at })
+    fun valuesBefore(index: Int) = merge(entries.take(index))
+
+    private fun reached(e: Entry, pos: Entry, chapters: List<String>): Boolean {
+        val i = chapterIndex(e.chapter, chapters)
+        val c = chapterIndex(pos.chapter, chapters)
+        return if (i >= 0 && c >= 0) i < c || i == c && e.chapterAt <= pos.chapterAt else e.at <= pos.at
+    }
+
+    // Once a chapter's real start in the book is known, correct the estimated times of its entries
+    fun fixChapterStart(chapter: String, startMs: Long) {
+        if (entries.none { norm(it.chapter) == norm(chapter) && abs(it.at - startMs - it.chapterAt) > 2000 }) return
+        save(entries.map { if (norm(it.chapter) == norm(chapter)) it.copy(at = startMs + it.chapterAt) else it })
+    }
+
+    // Adds entries from a JSON array; replaces existing entries at the same chapter position
+    fun import(json: String) {
+        var list = entries
+        JSONArray(json).objects().forEach { o ->
+            val s = o.getJSONObject("set")
+            val e = Entry(o.getLong("at"), o.getString("chapter"), o.optLong("chapterAt"), s.keys().asSequence().associateWith { s.getString(it) })
+            list = list.filterNot { norm(it.chapter) == norm(e.chapter) && abs(it.chapterAt - e.chapterAt) < 5000 } + e
+        }
+        save(list)
+    }
 
     fun put(index: Int?, e: Entry) = save(if (index == null) entries + e else entries.toMutableList().also { it[index] = e })
 
     fun remove(index: Int) = save(entries.filterIndexed { i, _ -> i != index })
 
-    // One-off data import: replaces the values of the entry for that chapter, or adds one
-    fun seed(o: JSONObject) {
-        val s = o.getJSONObject("set")
-        val set = s.keys().asSequence().associateWith { s.getString(it) }
-        val i = entries.indexOfFirst { it.chapter == o.getString("chapter") }
-        if (i >= 0) put(i, entries[i].copy(set = set)) else put(null, Entry(o.getLong("at"), o.getString("chapter"), 0, set))
-    }
 
     private fun merge(list: List<Entry>) = list.fold(emptyMap<String, String>()) { m, e -> m + e.set }
 
@@ -110,6 +132,17 @@ class Timeline(private val file: File) {
             JSONObject().put("at", it.at).put("chapter", it.chapter).put("chapterAt", it.chapterAt).put("set", JSONObject(it.set))
         }).toString(1))
     }
+}
+
+private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+// Exact title match, else by chapter number ("Chapter 38 (Epilogue)" matches "Chapter 38: Epilogue")
+fun chapterIndex(title: String, chapters: List<String>): Int {
+    val n = norm(title)
+    val i = chapters.indexOfFirst { norm(it) == n }
+    if (i >= 0) return i
+    val num = Regex("^chapter\\d+").find(n)?.value ?: return -1
+    return chapters.indexOfFirst { Regex("^chapter\\d+").find(norm(it))?.value == num }
 }
 
 private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
@@ -126,7 +159,7 @@ data class Skill(
     val name: String,
     val level: String = "",
     val category: String = "",
-    val active: Boolean = false,
+    val type: String = "passive", // active, passive or class
     val tags: String = "",
     val prereq: String = "",
     val desc: String = "",
@@ -136,12 +169,12 @@ data class Skill(
     val label get() = name + (if (level.isNotBlank()) " (LV $level)" else "") +
         tags.split(",").filter { it.isNotBlank() }.joinToString("") { " (${it.trim()})" }
 
-    fun json() = JSONObject().put("level", level).put("category", category).put("type", if (active) "active" else "passive")
+    fun json() = JSONObject().put("level", level).put("category", category).put("type", type)
         .put("tags", tags).put("prereq", prereq).put("desc", desc).put("duration", duration).put("cooldown", cooldown).toString()
 
     companion object {
         fun parse(name: String, s: String) = JSONObject(s).run {
-            Skill(name, optString("level"), optString("category"), optString("type") == "active", optString("tags"),
+            Skill(name, optString("level"), optString("category"), optString("type", "passive"), optString("tags"),
                 optString("prereq"), optString("desc"), optString("duration"), optString("cooldown"))
         }
     }

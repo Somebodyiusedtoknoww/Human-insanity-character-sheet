@@ -4,6 +4,7 @@
   "rows": [
     {"cells": [{"text": "Name", "color": "#8FB8D0"}, {"text": "{name}", "bold": true, "weight": 2}, {"text": "Lv. {level}", "bold": true, "size": 18, "color": "#FFD27F", "align": "end", "weight": 1.5}]},
     {"cells": [{"text": "Race", "color": "#8FB8D0"}, {"text": "{race}", "weight": 2}, {"text": "Class", "color": "#8FB8D0", "align": "end"}, {"text": "{class}", "align": "end", "weight": 2}]},
+    {"optional": true, "cells": [{"text": "Sub-Class", "color": "#8FB8D0"}, {"text": "{subClass}", "weight": 3, "align": "end"}]},
     {"divider": true},
     {"cells": [{"text": "HP", "color": "#8FB8D0", "weight": 2}, {"bar": "hp", "max": "hpMax", "color": "#FF6B6B", "weight": 3}, {"text": "{hp}/{hpMax}", "weight": 2, "align": "end"}]},
     {"cells": [{"text": "Stamina", "color": "#8FB8D0", "weight": 2}, {"bar": "stamina", "max": "staminaMax", "color": "#7BE495", "weight": 3}, {"text": "{stamina}/{staminaMax}", "weight": 2, "align": "end"}]},
@@ -17,9 +18,9 @@
     {"cells": [{"text": "Perception", "color": "#8FB8D0", "weight": 2}, {"text": "{perception}", "align": "end"}, {"text": "", "weight": 0.3}, {"text": "Mind", "color": "#8FB8D0", "weight": 2}, {"text": "{mind}", "align": "end"}]},
     {"cells": [{"text": "Magic", "color": "#8FB8D0", "weight": 2}, {"text": "{magic}", "align": "end"}, {"text": "", "weight": 0.3}, {"text": "Unspent Pts", "color": "#8FB8D0", "weight": 2}, {"text": "{unspentPoints}", "align": "end"}]},
     {"divider": true},
-    {"cells": [{"text": "Active Skills", "color": "#8FB8D0"}]},
-    {"skills": "active"},
-    {"cells": [{"text": "Passive Skills", "color": "#8FB8D0"}]},
-    {"skills": "passive"}
+    {"skills": "class", "title": "Class Skills"},
+    {"skills": "active", "title": "Active Skills"},
+    {"skills": "passive", "title": "Passive Skills"},
+    {"optional": true, "cells": [{"text": "Bound Items", "color": "#8FB8D0"}, {"text": "{boundItems}", "weight": 2, "align": "end", "size": 14}]}
   ]
 }

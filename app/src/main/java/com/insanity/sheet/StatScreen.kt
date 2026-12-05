@@ -75,8 +75,14 @@ fun StatScreen(
     }
     val t = sheet.theme
     val book = now + (pb?.bookOffsetMs ?: 0)
-    var skill by remember { mutableStateOf<Pair<Skill?, Boolean>?>(null) } // skill dialog: (skill, active)
-    val v = (draft?.vals ?: timeline.valuesAt(book)) + mapOf(
+    var skill by remember { mutableStateOf<Pair<Skill?, String>?>(null) } // skill dialog: (skill, type)
+    val chapters = pb?.chapters.orEmpty()
+    LaunchedEffect(pb?.chapter, pb?.bookOffsetMs) {
+        val p = pb ?: return@LaunchedEffect
+        if (p.chapter != null && p.bookOffsetMs != null) timeline.fixChapterStart(p.chapter, p.bookOffsetMs)
+    }
+    val here = Entry(book, pb?.chapter ?: "-", now, emptyMap())
+    val v = (draft?.vals ?: timeline.valuesAt(here, chapters)) + mapOf(
         "time" to formatTime(now), "bookTime" to formatTime(book), "chapter" to (pb?.chapter ?: "-"), "book" to (pb?.book ?: "-"),
     )
     val shape = RoundedCornerShape(6.dp)
@@ -101,7 +107,8 @@ fun StatScreen(
             sheet.rows.forEach { row ->
                 when {
                     row.divider -> HorizontalDivider(color = t.border.copy(alpha = .4f))
-                    row.skills != null -> SkillList(row.skills == "active", v, t, draft != null) { skill = it to (row.skills == "active") }
+                    row.skills != null -> SkillList(row.skills, row.title, v, t, draft != null) { skill = it to row.skills }
+                    row.optional && draft == null && row.cells.all { c -> VAR.findAll(c.text.orEmpty()).all { v[it.groupValues[1]].isNullOrBlank() } } -> {}
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         row.cells.forEach { CellView(it, v, t, draft, Modifier.weight(it.weight)) }
                     }
@@ -126,30 +133,31 @@ fun StatScreen(
             color = t.text.copy(alpha = .5f), fontSize = 11.sp, fontFamily = FontFamily.Monospace,
         )
     }
-    skill?.let { (s, active) -> SkillDialog(s, active, draft, t) { skill = null } }
+    skill?.let { (s, type) -> SkillDialog(s, type, draft, t) { skill = null } }
 }
 
 // Book style: "Vitality – Do Not Go Gently (LV 1) (RARE), Lifesurge (LV 1)"; tap a skill for details
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SkillList(active: Boolean, v: Map<String, String>, t: SheetTheme, editing: Boolean, open: (Skill?) -> Unit) {
-    skillsIn(v).filter { it.active == active }.groupBy { it.category }.toList()
+private fun SkillList(type: String, title: String?, v: Map<String, String>, t: SheetTheme, editing: Boolean, open: (Skill?) -> Unit) {
+    val groups = skillsIn(v).filter { it.type == type }.groupBy { it.category.ifBlank { "Other" } }.toList()
         .sortedBy { CATEGORIES.indexOf(it.first) }
-        .forEach { (cat, list) ->
-            Row {
-                Text(cat, Modifier.width(96.dp), color = t.label, fontFamily = t.font, fontSize = 14.sp)
-                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    list.forEachIndexed { i, s ->
-                        Text(
-                            s.label + if (i < list.lastIndex) "," else "", Modifier.clickable { open(s) },
-                            color = t.text, fontFamily = t.font, fontSize = 14.sp,
-                            textDecoration = if (editing) TextDecoration.Underline else null,
-                        )
-                    }
+    if (title != null && (groups.isNotEmpty() || editing)) Text(title, color = t.label, fontFamily = t.font, fontSize = 15.sp)
+    groups.forEach { (cat, list) ->
+        Row {
+            Text(cat, Modifier.width(96.dp), color = t.label, fontFamily = t.font, fontSize = 14.sp)
+            FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                list.forEachIndexed { i, s ->
+                    Text(
+                        s.label + if (i < list.lastIndex) "," else "", Modifier.clickable { open(s) },
+                        color = t.text, fontFamily = t.font, fontSize = 14.sp,
+                        textDecoration = if (editing) TextDecoration.Underline else null,
+                    )
                 }
             }
         }
-    if (editing) TextButton({ open(null) }) { Text("＋ Add ${if (active) "active" else "passive"} skill", color = t.accent) }
+    }
+    if (editing) TextButton({ open(null) }) { Text("＋ Add $type skill", color = t.accent) }
 }
 
 @Composable

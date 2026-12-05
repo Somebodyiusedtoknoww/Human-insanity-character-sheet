@@ -19,7 +19,9 @@ While listening, tap **＋ Update stats here**. The sheet switches to edit mode 
 
 Skills are their own records (name, level, category, active/passive, tags such as RARE or Deactivated, prerequisites, description, duration, cooldown). The sheet lists them grouped by category. Tap a skill to see its details; in edit mode, tapping it edits it, and **＋ Add skill** creates one.
 
-**History** lists every entry. Tap one to open it in edit mode (or delete it). Entries are stored on the phone (`timeline.json` in the app's data); reinstalling with `adb install -r` keeps them. `assets/seed.json` holds data imported once on first launch.
+**History** lists every entry. Tap one to open it in edit mode (or delete it). Entries are stored on the phone (`timeline.json` in the app's data); reinstalling with `adb install -r` keeps them. **Import** (in History) loads entries from a JSON file on the phone (an array of `{chapter, chapterAt, at, set}`), replacing entries at the same chapter position.
+
+Entries are matched to Audible's chapter list by title, so they switch exactly at the right point even if their `at` (book time) is only an estimate; the estimate is corrected once that chapter has been played.
 
 ## Changing the layout
 
@@ -30,5 +32,6 @@ The layout is in `app/src/main/assets/sheet.json` (rebuild to apply):
 - Cell options: `text` (with `{variables}`), `weight` (relative width, default 1), `align` (`start`/`center`/`end`), `color`, `size`, `bold`,
   or `bar` + `max` for a progress bar (`max` is a number or a variable name).
 - Every `{variable}` in the layout becomes editable in edit mode.
-- `{ "skills": "active" }` / `{ "skills": "passive" }` rows show the skill lists.
+- `{ "skills": "active" | "passive" | "class", "title": "..." }` rows show a skill list (the title is hidden when the list is empty).
+- `"optional": true` hides a row when all its variables are empty.
 - Built-in variables: `{chapter}`, `{time}` (time in chapter), `{bookTime}`, `{book}`.

@@ -1,5 +1,7 @@
 package com.insanity.sheet
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,8 +57,8 @@ class Draft(val index: Int?, val entry: Entry, val base: Map<String, String>) {
 // Shows a skill; with draft != null it's editable. skill == null: new skill
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SkillDialog(skill: Skill?, active: Boolean, draft: Draft?, t: SheetTheme, close: () -> Unit) {
-    var s by remember { mutableStateOf(skill ?: Skill("", active = active)) }
+fun SkillDialog(skill: Skill?, type: String, draft: Draft?, t: SheetTheme, close: () -> Unit) {
+    var s by remember { mutableStateOf(skill ?: Skill("", type = type)) }
     Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
@@ -69,7 +72,7 @@ fun SkillDialog(skill: Skill?, active: Boolean, draft: Draft?, t: SheetTheme, cl
         ) {
             if (draft == null) {
                 Text(s.label, color = t.accent, fontFamily = t.font, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("${s.category} · ${if (s.active) "Active" else "Passive"}", color = t.label, fontFamily = t.font)
+                Text("${s.category} · ${s.type.replaceFirstChar { it.uppercase() }}", color = t.label, fontFamily = t.font)
                 listOf("Prerequisites" to s.prereq, "Description" to s.desc, "Duration" to s.duration, "Cooldown" to s.cooldown)
                     .filter { it.second.isNotBlank() }
                     .forEach { (k, v) ->
@@ -79,8 +82,9 @@ fun SkillDialog(skill: Skill?, active: Boolean, draft: Draft?, t: SheetTheme, cl
             } else {
                 SkillField("Name", s.name) { s = s.copy(name = it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(s.active, { s = s.copy(active = true) }, { Text("Active") })
-                    FilterChip(!s.active, { s = s.copy(active = false) }, { Text("Passive") })
+                    listOf("active", "passive", "class").forEach { ty ->
+                        FilterChip(s.type == ty, { s = s.copy(type = ty) }, { Text(ty.replaceFirstChar { it.uppercase() }) })
+                    }
                 }
                 SkillField("Category", s.category) { s = s.copy(category = it) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -115,13 +119,23 @@ private fun SkillField(label: String, value: String, set: (String) -> Unit) =
 
 @Composable
 fun HistoryScreen(timeline: Timeline, open: (Int) -> Unit) {
+    val resolver = LocalContext.current.contentResolver
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { u -> resolver.openInputStream(u)?.use { timeline.import(it.bufferedReader().readText()) } }
+    }
     Column(Modifier.fillMaxSize().background(BG).systemBarsPadding().padding(16.dp).verticalScroll(rememberScrollState())) {
-        Text("History", style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("History", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            TextButton({ pick.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Import") }
+        }
         if (timeline.entries.isEmpty()) Text("No entries yet. Use ＋ Update stats here while listening.", color = Color.Gray)
         timeline.entries.withIndex().reversed().forEach { (i, e) ->
             Column(Modifier.fillMaxWidth().clickable { open(i) }.padding(vertical = 10.dp)) {
                 Text("${e.chapter} · ${formatTime(e.chapterAt)}   (book ${formatTime(e.at)})")
-                Text(e.set.keys.joinToString { it.removePrefix(SKILL) }, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (e.set.size > 8) "Full sheet (${e.set.size} values)" else e.set.keys.joinToString { it.removePrefix(SKILL) },
+                    color = Color.Gray, style = MaterialTheme.typography.bodySmall,
+                )
             }
             HorizontalDivider()
         }
