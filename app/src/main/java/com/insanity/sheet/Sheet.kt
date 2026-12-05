@@ -21,14 +21,19 @@ class SheetCell(
 
 class SheetRow(val cells: List<SheetCell>, val divider: Boolean)
 
+// ch == null: `at` is time in the whole book; otherwise time within chapter `ch` (Audible queue index)
+class Entry(val ch: Long?, val at: Long, val set: JSONObject)
+
 class Sheet(
     val title: String,
     val theme: SheetTheme,
     val rows: List<SheetRow>,
-    val timeline: List<Pair<Long, JSONObject>>,
+    val timeline: List<Entry>,
 ) {
-    fun valuesAt(ms: Long): Map<String, Any> = buildMap {
-        timeline.filter { it.first <= ms }.forEach { (_, set) -> set.keys().forEach { put(it, set.get(it)) } }
+    // Entries apply in file order, so keep them in listening order
+    fun valuesAt(ch: Long, chMs: Long, bookMs: Long): Map<String, Any> = buildMap {
+        timeline.filter { if (it.ch == null) it.at <= bookMs else it.ch < ch || it.ch == ch && it.at <= chMs }
+            .forEach { e -> e.set.keys().forEach { put(it, e.set.get(it)) } }
     }
 
     companion object {
@@ -69,8 +74,7 @@ class Sheet(
                 )
             }
             val timeline = o.optJSONArray("timeline")?.objects().orEmpty()
-                .map { parseTime(it.getString("at")) to it.getJSONObject("set") }
-                .sortedBy { it.first }
+                .map { Entry(if (it.has("ch")) it.getLong("ch") else null, parseTime(it.getString("at")), it.getJSONObject("set")) }
             return Sheet(o.optString("title", "STATUS"), theme, rows, timeline)
         }
     }

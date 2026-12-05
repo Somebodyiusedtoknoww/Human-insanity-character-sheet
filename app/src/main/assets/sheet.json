@@ -27,9 +27,9 @@
     { "at": "0:00", "set": { "name": "???", "race": "Human", "class": "None", "level": 1, "title": "Otherworlder",
       "hp": 10, "hpMax": 10, "mp": 0, "mpMax": 0, "exp": 0,
       "str": 3, "agi": 4, "vit": 3, "int": 5, "dex": 4, "luk": 1, "skills": "Appraisal (Lv 1)", "sanity": 100 } },
-    { "at": "0:30", "set": { "name": "Kael", "mp": 5, "mpMax": 5 } },
-    { "at": "1:00", "set": { "hp": 4, "exp": 60, "sanity": 82 } },
-    { "at": "1:30", "set": { "level": 2, "exp": 10, "hp": 14, "hpMax": 14, "str": 5, "vit": 4, "skills": "Appraisal (Lv 1), Dagger Mastery (Lv 1)" } },
-    { "at": "2:00", "set": { "class": "Rogue", "title": "Survivor", "sanity": 61 } }
+    { "at": "0:30:00", "set": { "name": "Kael", "mp": 5, "mpMax": 5 } },
+    { "ch": 2, "at": "14:00", "set": { "hp": 4, "exp": 60, "sanity": 82 } },
+    { "ch": 2, "at": "14:30", "set": { "level": 2, "exp": 10, "hp": 14, "hpMax": 14, "str": 5, "vit": 4, "skills": "Appraisal (Lv 1), Dagger Mastery (Lv 1)" } },
+    { "ch": 3, "at": "0:00", "set": { "class": "Rogue", "title": "Survivor", "sanity": 61 } }
   ]
 }

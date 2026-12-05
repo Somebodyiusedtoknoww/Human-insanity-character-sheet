@@ -47,7 +47,10 @@ fun StatScreen(sheet: Sheet, granted: Boolean, onGrant: () -> Unit) {
         }
     }
     val t = sheet.theme
-    val v = sheet.valuesAt(now) + mapOf("time" to formatTime(now), "track" to (pb?.title ?: "-"))
+    val book = now + (pb?.bookOffsetMs ?: 0)
+    val v = sheet.valuesAt(pb?.chapterIndex ?: -1, now, book) + mapOf(
+        "time" to formatTime(now), "bookTime" to formatTime(book), "chapter" to (pb?.chapter ?: "-"), "book" to (pb?.book ?: "-"),
+    )
     val shape = RoundedCornerShape(6.dp)
 
     Column(Modifier.fillMaxSize().background(Color(0xFF05070D)).systemBarsPadding().padding(16.dp)) {
@@ -76,7 +79,7 @@ fun StatScreen(sheet: Sheet, granted: Boolean, onGrant: () -> Unit) {
         }
         Text(
             if (!granted) "⚠ Tap here to grant notification access"
-            else pb?.let { "${it.pkg} · ${it.title} · ${it.album} · ${formatTime(now)} / ${formatTime(it.durationMs)} ${if (it.playing) "▶" else "⏸"}\n${it.meta}" }
+            else pb?.let { "${it.chapter} (ch ${it.chapterIndex}) · ${formatTime(now)} / ${formatTime(it.durationMs)} · book ${formatTime(book)} / ${formatTime(it.bookDurationMs)} ${if (it.playing) "▶" else "⏸"}" }
                 ?: "No media session. Start playing in Audible.",
             Modifier.fillMaxWidth().clickable(enabled = !granted, onClick = onGrant).padding(top = 12.dp),
             color = t.text.copy(alpha = .5f), fontSize = 11.sp, fontFamily = FontFamily.Monospace,

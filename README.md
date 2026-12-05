@@ -21,7 +21,9 @@ Everything is in `app/src/main/assets/sheet.json`:
 - `rows`: each row has `cells`, or is `{ "divider": true }`. A row can have any number of cells.
 - Cell options: `text` (with `{variables}`), `weight` (relative width, default 1), `align` (`start`/`center`/`end`), `color`, `size`, `bold`,
   or `bar` + `max` for a progress bar (`max` is a number or a variable name).
-- `timeline`: `{ "at": "h:mm:ss", "set": { ... } }`. The newest entries at or before the current position win.
-- Built-in variables: `{time}` (current position) and `{track}` (what the player reports as the title).
+- `timeline`: entries apply once you've reached them, in file order, so keep them in listening order. Two ways to give the time:
+  - `{ "at": "1:23:45", "set": { ... } }`: time in the whole book.
+  - `{ "ch": 7, "at": "12:30", "set": { ... } }`: time within a chapter. `ch` is the chapter number the grey line shows (Audible's chapter list, where 0 is usually "Opening Credits").
+- Built-in variables: `{chapter}` (chapter name), `{time}` (time in chapter), `{bookTime}`, `{book}`.
 
-The grey line at the bottom shows exactly what Audible reports (title, album, position / duration), so you can check whether positions are per chapter or for the whole book.
+The grey line at the bottom shows the current chapter, its number and both positions, so you can copy times straight into the timeline.

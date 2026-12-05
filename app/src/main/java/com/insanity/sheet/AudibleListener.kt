@@ -12,16 +12,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val AUDIBLE = "com.audible.application"
 
+private const val EXTRA = "com.audible.application.mediacommon"
+
 data class Playback(
-    val pkg: String,
-    val title: String?,
-    val album: String?,
+    val book: String?,
+    val chapter: String?,
+    val chapterIndex: Long,
     val durationMs: Long,
+    val bookDurationMs: Long,
     val positionMs: Long,
+    val bookOffsetMs: Long, // chapter start within the book
     val updatedAt: Long,
     val speed: Float,
     val playing: Boolean,
-    val meta: String,
 ) {
     // Media sessions only report position occasionally; extrapolate between reports
     fun positionNow() =
@@ -68,24 +71,18 @@ class AudibleListener : NotificationListenerService() {
         val c = controller
         val s = c?.playbackState
         val m = c?.metadata
+        val bookPos = s?.extras?.getLong("$EXTRA.playbackstate.TITLE_BASED_POSITION", -1) ?: -1
         playback.value = if (c == null || s == null) null else Playback(
-            pkg = c.packageName,
-            title = m?.getString(MediaMetadata.METADATA_KEY_TITLE),
-            album = m?.getString(MediaMetadata.METADATA_KEY_ALBUM),
+            book = m?.getString(MediaMetadata.METADATA_KEY_TITLE),
+            chapter = c.queue?.firstOrNull { it.queueId == s.activeQueueItemId }?.description?.title?.toString(),
+            chapterIndex = s.activeQueueItemId,
             durationMs = m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0,
+            bookDurationMs = m?.getLong("$EXTRA.METADATA_KEY_MEDIA_TITLE_DURATION") ?: 0,
             positionMs = s.position,
+            bookOffsetMs = if (bookPos >= 0) bookPos - s.position else 0,
             updatedAt = s.lastPositionUpdateTime,
             speed = s.playbackSpeed,
             playing = s.state == PlaybackState.STATE_PLAYING,
-            meta = buildString {
-                // Temporary: dump everything Audible exposes, to find where the chapter lives
-                m?.let { mm -> mm.keySet().filterNot { "ART" in it || "ICON" in it }.forEach { append("$it=${mm.getText(it) ?: mm.getLong(it)}\n") } }
-                val q = c.queue
-                append("queue=${q?.size} active=${s.activeQueueItemId}")
-                q?.firstOrNull { it.queueId == s.activeQueueItemId }?.let { append(" -> ${it.description.title} / ${it.description.subtitle}") }
-                q?.take(5)?.forEach { append("\n  #${it.queueId} ${it.description.title} / ${it.description.subtitle}") }
-                s.extras?.let { e -> e.keySet().forEach { append("\nextra $it=${e.get(it)}") } }
-            },
         )
     }
 }
