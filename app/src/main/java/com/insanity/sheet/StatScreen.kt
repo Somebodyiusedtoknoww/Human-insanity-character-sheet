@@ -1,5 +1,6 @@
 package com.insanity.sheet
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,12 +12,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,15 +29,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -80,17 +91,64 @@ fun StatScreen(sheet: Sheet, timeline: Timeline, granted: Boolean, onGrant: () -
                 }
             }
         }
+        pb?.let { Controls(it, now, t) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onHistory) { Text("History", color = t.accent) }
             TextButton(onUpdate) { Text("＋ Update stats here", color = t.accent) }
         }
         Text(
             if (!granted) "⚠ Tap here to grant notification access"
-            else pb?.let { "${it.chapter} · ${formatTime(now)} / ${formatTime(it.durationMs)} · book ${formatTime(book)} / ${formatTime(it.bookDurationMs)} ${if (it.playing) "▶" else "⏸"}" }
+            else pb?.let { "${it.chapter} · book ${formatTime(book)} / ${formatTime(it.bookDurationMs)}" }
                 ?: "No media session. Start playing in Audible.",
             Modifier.fillMaxWidth().clickable(enabled = !granted, onClick = onGrant),
             color = t.text.copy(alpha = .5f), fontSize = 11.sp, fontFamily = FontFamily.Monospace,
         )
+    }
+}
+
+@Composable
+private fun Controls(p: Playback, now: Long, t: SheetTheme) {
+    val c = AudibleListener.controls
+    var drag by remember { mutableStateOf<Float?>(null) }
+    val pos = drag?.toLong() ?: now
+    Column(Modifier.padding(top = 12.dp)) {
+        Slider(
+            value = pos.toFloat(),
+            onValueChange = { drag = it },
+            onValueChangeFinished = { drag?.let { c?.seekTo(it.toLong()) }; drag = null },
+            valueRange = 0f..p.durationMs.coerceAtLeast(1).toFloat(),
+            colors = SliderDefaults.colors(thumbColor = t.accent, activeTrackColor = t.accent, inactiveTrackColor = t.accent.copy(alpha = .2f)),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatTime(pos), color = t.text.copy(alpha = .6f), fontSize = 12.sp)
+            Text("-" + formatTime(p.durationMs - pos), color = t.text.copy(alpha = .6f), fontSize = 12.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            // Chapter skip via Audible's queue; next/previous on Audible may jump time instead of chapters
+            fun chapter(d: Long) = if (p.chapterIndex >= 0) c?.skipToQueueItem(p.chapterIndex + d) else if (d > 0) c?.skipToNext() else c?.skipToPrevious()
+            PlayerIcon('b', t.accent) { chapter(-1) }
+            TextButton({ c?.seekTo((now - 30_000).coerceAtLeast(0)) }) { Text("−30", color = t.accent, fontSize = 16.sp) }
+            PlayerIcon(if (p.playing) 'z' else 'p', t.accent, 56.dp) { if (p.playing) c?.pause() else c?.play() }
+            TextButton({ c?.seekTo((now + 30_000).coerceAtMost(p.durationMs)) }) { Text("+30", color = t.accent, fontSize = 16.sp) }
+            PlayerIcon('n', t.accent) { chapter(1) }
+        }
+    }
+}
+
+// p = play, z = pause, n = next, b = previous
+@Composable
+private fun PlayerIcon(kind: Char, color: Color, size: Dp = 44.dp, onClick: () -> Unit) {
+    Canvas(Modifier.size(size).clip(CircleShape).clickable(onClick = onClick).padding(size / 4)) {
+        val w = this.size.width
+        val h = this.size.height
+        fun tri(from: Float, to: Float) = drawPath(Path().apply { moveTo(from, 0f); lineTo(to, h / 2); lineTo(from, h); close() }, color)
+        fun bar(x: Float, bw: Float) = drawRect(color, Offset(x, 0f), Size(bw, h))
+        when (kind) {
+            'p' -> tri(w * .15f, w * .95f)
+            'z' -> { bar(w * .15f, w * .25f); bar(w * .6f, w * .25f) }
+            'n' -> { tri(0f, w * .75f); bar(w * .8f, w * .15f) }
+            'b' -> { bar(w * .05f, w * .15f); tri(w, w * .25f) }
+        }
     }
 }
 

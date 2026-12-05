@@ -34,6 +34,7 @@ data class Playback(
 class AudibleListener : NotificationListenerService() {
     companion object {
         val playback = MutableStateFlow<Playback?>(null)
+        var controls: MediaController.TransportControls? = null
     }
 
     private var controller: MediaController? = null
@@ -55,6 +56,7 @@ class AudibleListener : NotificationListenerService() {
         getSystemService(MediaSessionManager::class.java).removeOnActiveSessionsChangedListener(sessionsListener)
         controller?.unregisterCallback(callback)
         controller = null
+        controls = null
     }
 
     // Prefer Audible; fall back to any other player so the app can be tested without it
@@ -63,6 +65,7 @@ class AudibleListener : NotificationListenerService() {
         if (c?.sessionToken == controller?.sessionToken) return
         controller?.unregisterCallback(callback)
         controller = c
+        controls = c?.transportControls
         c?.registerCallback(callback)
         publish()
     }
