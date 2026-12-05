@@ -1,10 +1,14 @@
 package com.insanity.sheet
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 class SheetTheme(val background: Color, val border: Color, val text: Color, val accent: Color, val font: FontFamily)
 
@@ -21,20 +25,17 @@ class SheetCell(
 
 class SheetRow(val cells: List<SheetCell>, val divider: Boolean)
 
-// ch == null: `at` is time in the whole book; otherwise time within chapter `ch` (Audible queue index)
-class Entry(val ch: Long?, val at: Long, val set: JSONObject)
+private val VAR = Regex("""\{(\w+)\}""")
+val BUILTINS = setOf("time", "bookTime", "chapter", "book")
 
-class Sheet(
-    val title: String,
-    val theme: SheetTheme,
-    val rows: List<SheetRow>,
-    val timeline: List<Entry>,
-) {
-    // Entries apply in file order, so keep them in listening order
-    fun valuesAt(ch: Long, chMs: Long, bookMs: Long): Map<String, Any> = buildMap {
-        timeline.filter { if (it.ch == null) it.at <= bookMs else it.ch < ch || it.ch == ch && it.at <= chMs }
-            .forEach { e -> e.set.keys().forEach { put(it, e.set.get(it)) } }
-    }
+class Sheet(val title: String, val theme: SheetTheme, val rows: List<SheetRow>) {
+    // Every variable the layout uses, in order of appearance: these are the fields in the editor
+    val vars = rows.flatMap { r ->
+        r.cells.flatMap { c ->
+            listOfNotNull(c.bar, c.max?.takeIf { it.toFloatOrNull() == null }) +
+                VAR.findAll(c.text.orEmpty()).map { it.groupValues[1] }
+        }
+    }.distinct() - BUILTINS
 
     companion object {
         fun parse(json: String): Sheet {
@@ -73,24 +74,43 @@ class Sheet(
                     divider = r.optBoolean("divider"),
                 )
             }
-            val timeline = o.optJSONArray("timeline")?.objects().orEmpty()
-                .map { Entry(if (it.has("ch")) it.getLong("ch") else null, parseTime(it.getString("at")), it.getJSONObject("set")) }
-            return Sheet(o.optString("title", "STATUS"), theme, rows, timeline)
+            return Sheet(o.optString("title", "STATUS"), theme, rows)
         }
+    }
+}
+
+// at = position in the whole book; chapter/chapterAt are kept for display
+data class Entry(val at: Long, val chapter: String, val chapterAt: Long, val set: Map<String, String>)
+
+class Timeline(private val file: File) {
+    var entries by mutableStateOf(load())
+        private set
+
+    private fun load() = if (!file.exists()) emptyList() else JSONArray(file.readText()).objects().map { o ->
+        val s = o.getJSONObject("set")
+        Entry(o.getLong("at"), o.optString("chapter"), o.optLong("chapterAt"), s.keys().asSequence().associateWith { s.getString(it) })
+    }
+
+    fun valuesAt(ms: Long) = merge(entries.filter { it.at <= ms })
+
+    fun valuesBefore(index: Int?, at: Long) = merge(if (index != null) entries.take(index) else entries.filter { it.at <= at })
+
+    fun put(index: Int?, e: Entry) = save(if (index == null) entries + e else entries.toMutableList().also { it[index] = e })
+
+    fun remove(index: Int) = save(entries.filterIndexed { i, _ -> i != index })
+
+    private fun merge(list: List<Entry>) = list.fold(emptyMap<String, String>()) { m, e -> m + e.set }
+
+    private fun save(list: List<Entry>) {
+        entries = list.sortedBy { it.at }
+        file.writeText(JSONArray(entries.map {
+            JSONObject().put("at", it.at).put("chapter", it.chapter).put("chapterAt", it.chapterAt).put("set", JSONObject(it.set))
+        }).toString(1))
     }
 }
 
 private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
 
-fun parseTime(s: String) = s.split(":").fold(0L) { acc, p -> acc * 60 + p.trim().toLong() } * 1000
-
 fun formatTime(ms: Long) = (ms / 1000).let { "%d:%02d:%02d".format(it / 3600, it / 60 % 60, it % 60) }
 
-fun fmt(x: Any?) = when (x) {
-    null -> "?"
-    is Number -> if (x.toDouble() % 1 == 0.0) x.toLong().toString() else x.toString()
-    else -> x.toString()
-}
-
-fun fill(template: String, v: Map<String, Any>) =
-    Regex("""\{(\w+)\}""").replace(template) { fmt(v[it.groupValues[1]]) }
+fun fill(template: String, v: Map<String, String>) = VAR.replace(template) { v[it.groupValues[1]] ?: "—" }

@@ -6,24 +6,26 @@ An Android app that shows an isekai-style status window and updates its stats as
 
 1. Open **Releases → Latest build** on your phone and download `HumanInsanity.apk`
    (direct link: `https://github.com/Somebodyiusedtoknoww/Human-insanity-character-sheet/releases/latest/download/HumanInsanity.apk`).
-2. Install it. Allow installs from your browser if Android asks.
+2. Install it from a PC with `adb install -r HumanInsanity.apk` (Play Protect blocks browser installs of apps that use notification access).
 3. Open the app and tap the line at the bottom to grant **Notification access**.
    If the switch is greyed out ("Restricted setting"), go to **Settings → Apps → Status → ⋮ → Allow restricted settings**, then try again.
 4. Start a book in Audible.
 
-Each push to `main` builds a new APK, and you install it over the old one.
+Each push to `main` builds a new APK; install it the same way to update.
 
-## Editing the sheet
+## Entering stats
 
-Everything is in `app/src/main/assets/sheet.json`:
+While listening, tap **＋ Update stats here**. The app notes the current position in the book and shows a form with the current values. Change what's different and tap **Save**. Only the changed fields are stored, so later entries keep everything else.
+
+**History** lists every entry. Tap one to edit or delete it. Entries are stored on the phone (`timeline.json` in the app's data), and reinstalling with `adb install -r` keeps them.
+
+## Changing the layout
+
+The layout is in `app/src/main/assets/sheet.json` (rebuild to apply):
 
 - `theme`: colours (`#RRGGBB` or `#AARRGGBB`) and `font` (`serif`, `sans`, `mono`).
 - `rows`: each row has `cells`, or is `{ "divider": true }`. A row can have any number of cells.
 - Cell options: `text` (with `{variables}`), `weight` (relative width, default 1), `align` (`start`/`center`/`end`), `color`, `size`, `bold`,
   or `bar` + `max` for a progress bar (`max` is a number or a variable name).
-- `timeline`: entries apply once you've reached them, in file order, so keep them in listening order. Two ways to give the time:
-  - `{ "at": "1:23:45", "set": { ... } }`: time in the whole book.
-  - `{ "ch": 7, "at": "12:30", "set": { ... } }`: time within a chapter. `ch` is the chapter number the grey line shows (Audible's chapter list, where 0 is usually "Opening Credits").
-- Built-in variables: `{chapter}` (chapter name), `{time}` (time in chapter), `{bookTime}`, `{book}`.
-
-The grey line at the bottom shows the current chapter, its number and both positions, so you can copy times straight into the timeline.
+- Every `{variable}` in the layout automatically becomes a field in the stats form.
+- Built-in variables: `{chapter}`, `{time}` (time in chapter), `{bookTime}`, `{book}`.

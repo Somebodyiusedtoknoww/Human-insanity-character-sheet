@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,8 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
+val BG = Color(0xFF05070D)
+
 @Composable
-fun StatScreen(sheet: Sheet, granted: Boolean, onGrant: () -> Unit) {
+fun StatScreen(sheet: Sheet, timeline: Timeline, granted: Boolean, onGrant: () -> Unit, onUpdate: () -> Unit, onHistory: () -> Unit) {
     val pb by AudibleListener.playback.collectAsState()
     var now by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) {
@@ -48,12 +51,12 @@ fun StatScreen(sheet: Sheet, granted: Boolean, onGrant: () -> Unit) {
     }
     val t = sheet.theme
     val book = now + (pb?.bookOffsetMs ?: 0)
-    val v = sheet.valuesAt(pb?.chapterIndex ?: -1, now, book) + mapOf(
+    val v = timeline.valuesAt(book) + mapOf(
         "time" to formatTime(now), "bookTime" to formatTime(book), "chapter" to (pb?.chapter ?: "-"), "book" to (pb?.book ?: "-"),
     )
     val shape = RoundedCornerShape(6.dp)
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF05070D)).systemBarsPadding().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().background(BG).systemBarsPadding().padding(16.dp)) {
         Column(
             Modifier
                 .weight(1f, fill = false)
@@ -68,7 +71,7 @@ fun StatScreen(sheet: Sheet, granted: Boolean, onGrant: () -> Unit) {
             Text(
                 "【 ${sheet.title} 】", Modifier.fillMaxWidth(),
                 color = t.accent, fontFamily = t.font, fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                letterSpacing = 4.sp, textAlign = TextAlign.Center,
+                letterSpacing = 3.sp, textAlign = TextAlign.Center,
             )
             sheet.rows.forEach { row ->
                 if (row.divider) HorizontalDivider(color = t.border.copy(alpha = .4f))
@@ -77,22 +80,26 @@ fun StatScreen(sheet: Sheet, granted: Boolean, onGrant: () -> Unit) {
                 }
             }
         }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onHistory) { Text("History", color = t.accent) }
+            TextButton(onUpdate) { Text("＋ Update stats here", color = t.accent) }
+        }
         Text(
             if (!granted) "⚠ Tap here to grant notification access"
-            else pb?.let { "${it.chapter} (ch ${it.chapterIndex}) · ${formatTime(now)} / ${formatTime(it.durationMs)} · book ${formatTime(book)} / ${formatTime(it.bookDurationMs)} ${if (it.playing) "▶" else "⏸"}" }
+            else pb?.let { "${it.chapter} · ${formatTime(now)} / ${formatTime(it.durationMs)} · book ${formatTime(book)} / ${formatTime(it.bookDurationMs)} ${if (it.playing) "▶" else "⏸"}" }
                 ?: "No media session. Start playing in Audible.",
-            Modifier.fillMaxWidth().clickable(enabled = !granted, onClick = onGrant).padding(top = 12.dp),
+            Modifier.fillMaxWidth().clickable(enabled = !granted, onClick = onGrant),
             color = t.text.copy(alpha = .5f), fontSize = 11.sp, fontFamily = FontFamily.Monospace,
         )
     }
 }
 
 @Composable
-private fun CellView(c: SheetCell, v: Map<String, Any>, t: SheetTheme, mod: Modifier) {
+private fun CellView(c: SheetCell, v: Map<String, String>, t: SheetTheme, mod: Modifier) {
     val color = c.color ?: t.text
     if (c.bar != null) {
-        val max = c.max?.toFloatOrNull() ?: (v[c.max] as? Number)?.toFloat() ?: 100f
-        val frac = ((v[c.bar] as? Number)?.toFloat() ?: 0f) / max
+        val max = c.max?.let { it.toFloatOrNull() ?: v[it]?.toFloatOrNull() } ?: 100f
+        val frac = ((v[c.bar]?.toFloatOrNull() ?: 0f) / max).takeIf { it.isFinite() } ?: 0f
         Box(mod.height(10.dp).background(color.copy(alpha = .2f), RoundedCornerShape(2.dp))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(frac.coerceIn(0f, 1f)).background(color, RoundedCornerShape(2.dp)))
         }

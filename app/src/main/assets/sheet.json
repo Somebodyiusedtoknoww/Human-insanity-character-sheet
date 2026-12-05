@@ -1,35 +1,25 @@
 {
-  "title": "STATUS",
-  "theme": {
-    "background": "#F20B1A33",
-    "border": "#7FD8FF",
-    "text": "#E6F7FF",
-    "accent": "#7FD8FF",
-    "font": "serif"
-  },
+  "title": "CHARACTER SHEET",
+  "theme": {"background": "#F20B1A33", "border": "#7FD8FF", "text": "#E6F7FF", "accent": "#7FD8FF", "font": "serif"},
   "rows": [
-    { "cells": [ { "text": "Name", "color": "#8FB8D0" }, { "text": "{name}", "weight": 3, "align": "end", "bold": true } ] },
-    { "cells": [ { "text": "Race: {race}" }, { "text": "Class: {class}", "align": "end" } ] },
-    { "cells": [ { "text": "Lv. {level}", "size": 20, "bold": true, "color": "#FFD27F" }, { "text": "Title: {title}", "weight": 2, "align": "end" } ] },
-    { "divider": true },
-    { "cells": [ { "text": "HP" }, { "bar": "hp", "max": "hpMax", "color": "#FF6B6B", "weight": 4 }, { "text": "{hp}/{hpMax}", "weight": 2, "align": "end" } ] },
-    { "cells": [ { "text": "MP" }, { "bar": "mp", "max": "mpMax", "color": "#6BA8FF", "weight": 4 }, { "text": "{mp}/{mpMax}", "weight": 2, "align": "end" } ] },
-    { "cells": [ { "text": "EXP" }, { "bar": "exp", "max": 100, "color": "#FFD27F", "weight": 4 }, { "text": "{exp}%", "weight": 2, "align": "end" } ] },
-    { "divider": true },
-    { "cells": [ { "text": "STR {str}" }, { "text": "AGI {agi}", "align": "center" }, { "text": "VIT {vit}", "align": "end" } ] },
-    { "cells": [ { "text": "INT {int}" }, { "text": "DEX {dex}", "align": "center" }, { "text": "LUK {luk}", "align": "end" } ] },
-    { "divider": true },
-    { "cells": [ { "text": "Skills", "color": "#8FB8D0" } ] },
-    { "cells": [ { "text": "{skills}", "size": 14 } ] },
-    { "cells": [ { "text": "SANITY", "color": "#C77DFF", "bold": true }, { "bar": "sanity", "max": 100, "color": "#C77DFF", "weight": 4 }, { "text": "{sanity}", "weight": 2, "align": "end" } ] }
-  ],
-  "timeline": [
-    { "at": "0:00", "set": { "name": "???", "race": "Human", "class": "None", "level": 1, "title": "Otherworlder",
-      "hp": 10, "hpMax": 10, "mp": 0, "mpMax": 0, "exp": 0,
-      "str": 3, "agi": 4, "vit": 3, "int": 5, "dex": 4, "luk": 1, "skills": "Appraisal (Lv 1)", "sanity": 100 } },
-    { "at": "0:30:00", "set": { "name": "Kael", "mp": 5, "mpMax": 5 } },
-    { "ch": 2, "at": "14:00", "set": { "hp": 4, "exp": 60, "sanity": 82 } },
-    { "ch": 2, "at": "14:30", "set": { "level": 2, "exp": 10, "hp": 14, "hpMax": 14, "str": 5, "vit": 4, "skills": "Appraisal (Lv 1), Dagger Mastery (Lv 1)" } },
-    { "ch": 3, "at": "0:00", "set": { "class": "Rogue", "title": "Survivor", "sanity": 61 } }
+    {"cells": [{"text": "Name", "color": "#8FB8D0"}, {"text": "{name}", "bold": true, "weight": 2}, {"text": "Lv. {level}", "bold": true, "size": 18, "color": "#FFD27F", "align": "end", "weight": 1.5}]},
+    {"cells": [{"text": "Race", "color": "#8FB8D0"}, {"text": "{race}", "weight": 2}, {"text": "Class", "color": "#8FB8D0", "align": "end"}, {"text": "{class}", "align": "end", "weight": 2}]},
+    {"divider": true},
+    {"cells": [{"text": "HP", "color": "#8FB8D0", "weight": 2}, {"bar": "hp", "max": "hpMax", "color": "#FF6B6B", "weight": 3}, {"text": "{hp}/{hpMax}", "weight": 2, "align": "end"}]},
+    {"cells": [{"text": "Stamina", "color": "#8FB8D0", "weight": 2}, {"bar": "stamina", "max": "staminaMax", "color": "#7BE495", "weight": 3}, {"text": "{stamina}/{staminaMax}", "weight": 2, "align": "end"}]},
+    {"cells": [{"text": "MP", "color": "#8FB8D0", "weight": 2}, {"bar": "mp", "max": "mpMax", "color": "#6BA8FF", "weight": 3}, {"text": "{mp}/{mpMax}", "weight": 2, "align": "end"}]},
+    {"divider": true},
+    {"cells": [{"text": "Status Effects", "color": "#8FB8D0"}]},
+    {"cells": [{"text": "{status}"}]},
+    {"divider": true},
+    {"cells": [{"text": "Strength", "color": "#8FB8D0", "weight": 2}, {"text": "{strength}", "align": "end"}, {"text": "", "weight": 0.3}, {"text": "Vitality", "color": "#8FB8D0", "weight": 2}, {"text": "{vitality}", "align": "end"}]},
+    {"cells": [{"text": "Endurance", "color": "#8FB8D0", "weight": 2}, {"text": "{endurance}", "align": "end"}, {"text": "", "weight": 0.3}, {"text": "Dexterity", "color": "#8FB8D0", "weight": 2}, {"text": "{dexterity}", "align": "end"}]},
+    {"cells": [{"text": "Perception", "color": "#8FB8D0", "weight": 2}, {"text": "{perception}", "align": "end"}, {"text": "", "weight": 0.3}, {"text": "Mind", "color": "#8FB8D0", "weight": 2}, {"text": "{mind}", "align": "end"}]},
+    {"cells": [{"text": "Magic", "color": "#8FB8D0", "weight": 2}, {"text": "{magic}", "align": "end"}, {"text": "", "weight": 0.3}, {"text": "Unspent Pts", "color": "#8FB8D0", "weight": 2}, {"text": "{unspentPoints}", "align": "end"}]},
+    {"divider": true},
+    {"cells": [{"text": "Active Skills", "color": "#8FB8D0"}]},
+    {"cells": [{"text": "{activeSkills}", "size": 14}]},
+    {"cells": [{"text": "Passive Skills", "color": "#8FB8D0"}]},
+    {"cells": [{"text": "{passiveSkills}", "size": 14}]}
   ]
 }
